@@ -8,7 +8,7 @@ typedef struct{
     int start_r;
     int start_c;
     int goal_r;
-    int goal_c
+    int goal_c;
 } Maze;
 
 int maze_init(Maze *m, unsigned seed);
