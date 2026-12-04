@@ -12,7 +12,7 @@ typedef struct{
 } Maze;
 
 int maze_init(Maze *m, unsigned seed);
-void maze_freer(Maze *m);
+void maze_free(Maze *m);
 int maze_generate(Maze *m, unsigned seed);
 char maze_cell(const Maze *m, int r, int c);
 int maze_set_cell(Maze *m, int r, int c, char ch);
