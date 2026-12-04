@@ -1,14 +1,43 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "maze.h"
+
+
 
 int maze_init(Maze *m, int rows, int cols)
 {
-    (void)m; (void)rows; (void)cols;
-    return 0;
+    if (m == NULL || rows <= 3 || cols <= 3)
+    {
+        return 0;
+    }
+    m->rows = rows;
+    m->cols = cols;
+    int total = m->rows * m->cols;
+    m->grid = (char *)malloc(total * sizeof(char));
+    if (m->grid == NULL)
+    {
+        return 0;
+    }
+    memset(m->grid, '#', total);
+    m->start_r = 1;
+    m->start_c = 1;
+    m->goal_r = rows - 2;
+    m->goal_c = cols - 2;
+    return 1;
 }
 
 void maze_free(Maze *m)
 {
-    (void)m;
+    if (m == NULL)
+    {
+        return;
+    }
+    if (m->grid != NULL)
+    {
+        free(m->grid);
+        m->grid = NULL;
+    }
 }
 
 int maze_generate(Maze *m, unsigned seed)
