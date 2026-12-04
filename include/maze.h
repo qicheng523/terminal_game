@@ -19,4 +19,4 @@ int maze_set_cell(Maze *m, int r, int c, char ch);
 int maze_save(const Maze *m, const char *path);
 int maze_load(Maze *m, const char *path);
 
-#endif;
+#endif
