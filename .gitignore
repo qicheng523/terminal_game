@@ -1,0 +1,18 @@
+# Build artifacts
+build/
+*.o
+*.out
+*.exe
+*.dSYM/
+
+# Core dumps & sanitizer logs
+core
+vgcore.*
+asan.log*
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
