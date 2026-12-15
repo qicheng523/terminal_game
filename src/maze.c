@@ -63,10 +63,50 @@ void maze_free(Maze *m)
     }
 }
 
+static void carve(Maze *m, int r, int c)
+{
+    maze_set_cell(m, r, c, '.');
+    static const int dr[4] = {-1, 1, 0, 0};
+    static const int dc[4] = {0, 0, -1, 1};
+    int dirs[4] = {0, 1, 2, 3};
+    for (int i = 3; i > 0; i--)
+    {
+        int j = rand() % (i + 1);
+        int tmp = dirs[i];
+        dirs[i] = dirs[j];
+        dirs[j] = tmp;
+    }
+    for (int k = 0; k < 4; k++)
+    {
+        int d = dirs[k];
+        int mr = r + dr[d];
+        int mc = c + dc[d];
+        int nr = r + dr[d] * 2;
+        int nc = c + dc[d] * 2;
+        if (nr >= 1 && nr <= m->rows - 2 && nc >= 1 && nc <= m->cols - 2 && maze_cell(m, nr, nc) == '#')
+        {
+            maze_set_cell(m, mr, mc, '.');
+            carve(m, nr, nc);
+        }
+    }  
+}
+
 int maze_generate(Maze *m, unsigned seed)
 {
-    (void)m; (void)seed;
-    return 0;
+    if (m == NULL || m->grid == NULL || m->rows < 3 || m->cols < 3)
+    {
+        return 0;
+    }
+    memset(m->grid, '#', (size_t)m->rows * (size_t)m->cols);
+    srand(seed);
+    carve(m, m->start_r, m->start_c);
+    if (m->goal_c % 2 == 0 && m->goal_r % 2 == 0)
+    {
+        maze_set_cell(m, m->goal_r - 1, m->goal_c, '.');
+    }
+    maze_set_cell(m, m->start_r, m->start_c, 'S');
+    maze_set_cell(m, m->goal_r, m->goal_c, 'E');
+    return 1;
 }
 
 char maze_cell(const Maze *m, int r, int c)
