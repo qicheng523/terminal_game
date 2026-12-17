@@ -139,15 +139,3 @@ int maze_set_cell(Maze *m, int r, int c, char ch)
     m->grid[index] = ch;
     return 1;
 }
-
-int maze_save(const Maze *m, const char *path)
-{
-    (void)m; (void)path;
-    return 0;
-}
-
-int maze_load(Maze *m, const char *path)
-{
-    (void)m; (void)path;
-    return 0;
-}

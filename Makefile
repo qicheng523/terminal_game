@@ -9,13 +9,16 @@ VG_FLAGS   := -g -O0
 CFLAGS      := $(WARN_FLAGS) $(ASAN_FLAGS) $(INC)
 CFLAGS_VG   := $(WARN_FLAGS) $(VG_FLAGS) $(INC)
 
-BUILD_DIR   := build
-TEST_MAZE   := $(BUILD_DIR)/test_maze
-TEST_MAZE_VG := $(BUILD_DIR)/test_maze_vg
+BUILD_DIR      := build
+TEST_MAZE      := $(BUILD_DIR)/test_maze
+TEST_MAZE_VG   := $(BUILD_DIR)/test_maze_vg
+TEST_SOLVER    := $(BUILD_DIR)/test_solver
+TEST_SOLVER_VG := $(BUILD_DIR)/test_solver_vg
 
-MAZE_SRCS   := src/maze.c
+MAZE_SRCS      := src/maze.c src/maze_io.c
+SOLVER_SRCS    := src/solver.c
 
-.PHONY: all test test-maze test-init test-cell test-gen memcheck memcheck-init clean help
+.PHONY: all test test-maze test-init test-cell test-gen test-io test-solver memcheck memcheck-maze memcheck-init memcheck-solver clean help
 
 all: test
 
@@ -37,24 +40,45 @@ test-cell: $(TEST_MAZE)
 test-gen: $(TEST_MAZE)
 	./$(TEST_MAZE) gen
 
-test: test-maze
+test-io: $(TEST_MAZE)
+	./$(TEST_MAZE) io
+
+$(TEST_SOLVER): tests/test_solver.c $(SOLVER_SRCS) $(MAZE_SRCS) include/solver.h include/maze.h | $(BUILD_DIR)
+	$(CC) $(CFLAGS) tests/test_solver.c $(SOLVER_SRCS) $(MAZE_SRCS) -o $@
+
+test-solver: $(TEST_SOLVER)
+	./$(TEST_SOLVER)
+
+test: test-maze test-solver
 
 # Valgrind cannot run ASan-instrumented binaries; compile a dedicated debug binary.
 $(TEST_MAZE_VG): tests/test_maze.c $(MAZE_SRCS) include/maze.h | $(BUILD_DIR)
 	$(CC) $(CFLAGS_VG) tests/test_maze.c $(MAZE_SRCS) -o $@
 
-memcheck: $(TEST_MAZE_VG)
+$(TEST_SOLVER_VG): tests/test_solver.c $(SOLVER_SRCS) $(MAZE_SRCS) include/solver.h include/maze.h | $(BUILD_DIR)
+	$(CC) $(CFLAGS_VG) tests/test_solver.c $(SOLVER_SRCS) $(MAZE_SRCS) -o $@
+
+memcheck-maze: $(TEST_MAZE_VG)
 	valgrind --leak-check=full --show-leak-kinds=all --track-origins=yes --error-exitcode=1 ./$(TEST_MAZE_VG)
 
 memcheck-init: $(TEST_MAZE_VG)
 	valgrind --leak-check=full --show-leak-kinds=all --track-origins=yes --error-exitcode=1 ./$(TEST_MAZE_VG) init
+
+memcheck-solver: $(TEST_SOLVER_VG)
+	valgrind --leak-check=full --show-leak-kinds=all --track-origins=yes --error-exitcode=1 ./$(TEST_SOLVER_VG)
+
+memcheck: memcheck-maze memcheck-solver
 
 clean:
 	rm -rf $(BUILD_DIR)
 
 help:
 	@echo "Available targets:"
-	@echo "  make test       - Build and run maze unit tests with ASan + UBSan"
-	@echo "  make test-maze  - Build and run tests/test_maze.c with ASan + UBSan"
-	@echo "  make memcheck   - Build without ASan and run Valgrind full leak check"
-	@echo "  make clean      - Remove build/ artifacts"
+	@echo "  make test            - Build and run all unit tests (maze + solver) with ASan + UBSan"
+	@echo "  make test-maze       - Build and run tests/test_maze.c with ASan + UBSan"
+	@echo "  make test-io         - Build and run maze_save/maze_load I/O tests"
+	@echo "  make test-solver     - Build and run tests/test_solver.c with ASan + UBSan"
+	@echo "  make memcheck        - Build without ASan and run Valgrind on maze + solver tests"
+	@echo "  make memcheck-maze   - Run Valgrind leak check on maze tests"
+	@echo "  make memcheck-solver - Run Valgrind leak check on solver tests"
+	@echo "  make clean           - Remove build/ artifacts"

@@ -338,22 +338,159 @@ static void test_generate(void)
     check_generated_maze(10, 8, 12345u);
 }
 
+static int write_raw_file(const char *path, const char *content)
+{
+    FILE *fp = fopen(path, "w");
+    if (fp == NULL) {
+        return 0;
+    }
+    size_t len = strlen(content);
+    size_t written = fwrite(content, 1, len, fp);
+    int rc = fclose(fp);
+    return written == len && rc == 0;
+}
+
+static void check_roundtrip(int rows, int cols, unsigned seed, const char *tmp_path)
+{
+    Maze orig;
+    Maze loaded;
+    if (!maze_init(&orig, rows, cols)) {
+        CHECK(0, "maze_init failed in roundtrip test");
+        maze_free(&orig);
+        return;
+    }
+    CHECK(maze_generate(&orig, seed) == 1, "maze_generate must succeed for roundtrip");
+    CHECK(maze_save(&orig, tmp_path) == 1, "maze_save must return 1");
+
+    char sentinel = 'Z';
+    poison_maze(&loaded, &sentinel);
+    CHECK(maze_load(&loaded, tmp_path) == 1, "maze_load must return 1");
+    CHECK(loaded.rows == orig.rows && loaded.cols == orig.cols, "roundtrip rows/cols must match");
+    CHECK(loaded.start_r == orig.start_r && loaded.start_c == orig.start_c,
+          "roundtrip start coords must match");
+    CHECK(loaded.goal_r == orig.goal_r && loaded.goal_c == orig.goal_c,
+          "roundtrip goal coords must match");
+    if (loaded.grid != NULL && orig.grid != NULL &&
+        loaded.rows == orig.rows && loaded.cols == orig.cols) {
+        CHECK(memcmp(loaded.grid, orig.grid, (size_t)rows * (size_t)cols) == 0,
+              "roundtrip grid cells must match byte-for-byte");
+    }
+
+    maze_free(&orig);
+    maze_free(&loaded);
+    remove(tmp_path);
+}
+
+static void test_io(void)
+{
+    printf("[Test] maze_save & maze_load: NULL/invalid/corrupt defense, level1.map, roundtrip\n");
+
+    const char *corrupt_path = "/tmp/test_maze_corrupt.map";
+    const char *roundtrip_path = "/tmp/test_maze_roundtrip.map";
+    char sentinel = 'Q';
+
+    /* 1) NULL / empty / nonexistent defenses */
+    Maze empty = {0, 0, NULL, 0, 0, 0, 0};
+    CHECK(maze_save(NULL, roundtrip_path) == 0, "maze_save(NULL, path) must return 0");
+    CHECK(maze_save(&empty, roundtrip_path) == 0, "maze_save(empty, path) must return 0");
+
+    Maze valid;
+    if (maze_init(&valid, 5, 5)) {
+        CHECK(maze_save(&valid, NULL) == 0, "maze_save(m, NULL) must return 0");
+        CHECK(maze_save(&valid, "") == 0, "maze_save(m, \"\") must return 0");
+        maze_free(&valid);
+    }
+
+    CHECK(maze_load(NULL, "assets/levels/level1.map") == 0, "maze_load(NULL, path) must return 0");
+
+    Maze m;
+    poison_maze(&m, &sentinel);
+    CHECK(maze_load(&m, NULL) == 0, "maze_load(m, NULL) must return 0");
+    CHECK(m.grid == NULL && m.rows == 0 && m.cols == 0,
+          "failed maze_load(NULL path) must reset Maze to empty");
+    maze_free(&m);
+
+    poison_maze(&m, &sentinel);
+    CHECK(maze_load(&m, "") == 0, "maze_load(m, \"\") must return 0");
+    CHECK(m.grid == NULL && m.rows == 0 && m.cols == 0,
+          "failed maze_load(empty path) must reset Maze to empty");
+    maze_free(&m);
+
+    poison_maze(&m, &sentinel);
+    CHECK(maze_load(&m, "/tmp/definitely_nonexistent_maze_12345.map") == 0,
+          "maze_load on nonexistent file must return 0");
+    CHECK(m.grid == NULL && m.rows == 0 && m.cols == 0,
+          "failed maze_load(missing file) must reset Maze to empty");
+    maze_free(&m);
+
+    /* 2) Corrupt file format defenses */
+    const char *corrupt_cases[] = {
+        /* Truncated grid */
+        "3 3\n1 1 1 1\n###\n#S#\n",
+        /* Invalid cell character 'X' */
+        "3 3\n1 1 1 1\n###\n#X#\n###\n",
+        /* Too small dimensions 2x2 */
+        "2 2\n1 1 1 1\n##\n##\n",
+        /* Out-of-bounds goal coordinates */
+        "3 3\n1 1 3 1\n###\n#S#\n###\n",
+        /* Non-numeric header */
+        "abc def\n1 1 1 1\n###\n#S#\n###\n"
+    };
+    size_t n_corrupt = sizeof(corrupt_cases) / sizeof(corrupt_cases[0]);
+    for (size_t i = 0; i < n_corrupt; i++) {
+        CHECK(write_raw_file(corrupt_path, corrupt_cases[i]) == 1,
+              "helper must write corrupt test map");
+        poison_maze(&m, &sentinel);
+        CHECK(maze_load(&m, corrupt_path) == 0, "maze_load must reject corrupt map");
+        CHECK(m.grid == NULL && m.rows == 0 && m.cols == 0,
+              "rejected corrupt maze_load must leave Maze empty with no leak");
+        maze_free(&m);
+    }
+    remove(corrupt_path);
+
+    /* 3) Load assets/levels/level1.map */
+    poison_maze(&m, &sentinel);
+    int loaded_lvl = maze_load(&m, "assets/levels/level1.map");
+    CHECK(loaded_lvl == 1, "maze_load(\"assets/levels/level1.map\") must return 1");
+    if (loaded_lvl == 1) {
+        CHECK(m.rows == 11 && m.cols == 13, "level1.map must be 11x13");
+        CHECK(m.start_r == 1 && m.start_c == 1, "level1.map start must be (1,1)");
+        CHECK(m.goal_r == 9 && m.goal_c == 11, "level1.map goal must be (9,11)");
+        CHECK(maze_cell(&m, 1, 1) == 'S', "level1.map (1,1) must be 'S'");
+        CHECK(maze_cell(&m, 9, 11) == 'E', "level1.map (9,11) must be 'E'");
+        CHECK(verify_connected_bfs(&m) == 1, "level1.map must be solvable");
+    }
+    maze_free(&m);
+
+    /* 4) Round-trip save -> load consistency (odd & even dimensions) */
+    check_roundtrip(9, 11, 42u, roundtrip_path);
+    check_roundtrip(8, 10, 99u, roundtrip_path);
+}
+
 int main(int argc, char **argv)
 {
     int run_init = 1;
     int run_cell = 1;
     int run_gen = 1;
+    int run_io = 1;
 
     if (argc > 1) {
         if (strcmp(argv[1], "init") == 0) {
             run_cell = 0;
             run_gen = 0;
+            run_io = 0;
         } else if (strcmp(argv[1], "cell") == 0) {
             run_init = 0;
             run_gen = 0;
+            run_io = 0;
         } else if (strcmp(argv[1], "gen") == 0) {
             run_init = 0;
             run_cell = 0;
+            run_io = 0;
+        } else if (strcmp(argv[1], "io") == 0) {
+            run_init = 0;
+            run_cell = 0;
+            run_gen = 0;
         }
     }
 
@@ -369,6 +506,9 @@ int main(int argc, char **argv)
     }
     if (run_gen) {
         test_generate();
+    }
+    if (run_io) {
+        test_io();
     }
 
     printf("\n=== 汇总: %d passed, %d failed ===\n", g_passed, g_failed);
