@@ -3,9 +3,27 @@
 
 #include "maze.h"
 
-/* 空壳接口：骨架阶段只声明，阶段二再实现渲染与按键 */
-void ui_clear(void);
-void ui_draw(const Maze *m);
-int  ui_read_move(int *dr, int *dc);   /* 0 正常，1 请求退出 */
+#include "solver.h"
 
-#endif /* UI_H */
+typedef enum{
+    UI_KEY_NONE = 0,
+    UI_KEY_UP,
+    UI_KEY_DOWN,
+    UI_KEY_LEFT,
+    UI_KEY_RIGHT,
+    UI_KEY_HINT,
+    UI_KEY_RESET,
+    UI_KEY_SAVE,
+    UI_KEY_LOAD,
+    UI_KEY_QUIT
+} UiKey;
+
+void ui_init(void);
+
+void ui_shutdown(void);
+
+void ui_render(const Maze *m, int player_r, int player_c, const Path *hint, int steps_taken, const char *status_msg);
+
+UiKey ui_read_key(void);
+
+#endif
