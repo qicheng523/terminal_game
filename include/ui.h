@@ -2,6 +2,7 @@
 #define UI_H
 
 #include "maze.h"
+
 #include "solver.h"
 
 typedef enum{

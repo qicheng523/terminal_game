@@ -1,3 +1,4 @@
+
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <unistd.h>
@@ -139,4 +140,3 @@ void ui_render(const Maze *m, int player_r, int player_c, const Path *hint, int 
     printf("步数: %-5d\033[K\n", steps_taken);
     printf("状态: %s\033[K\n", status_msg ? status_msg : "");
     fflush(stdout);
-}

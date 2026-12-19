@@ -1,4 +1,5 @@
 #include <stdio.h>
+
 #include <stdlib.h>
 #include <time.h>
 #include "maze.h"
@@ -150,3 +151,5 @@ int main(void)
     maze_free(&m);
     return 0;
 }
+
+
