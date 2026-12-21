@@ -25,7 +25,7 @@ ALL_GAME_SRCS  := $(MAIN_SRC) $(UI_SRCS) $(SOLVER_SRCS) $(MAZE_SRCS)
 
 .PHONY: all test test-maze test-init test-cell test-gen test-io test-solver check-ui game run memcheck memcheck-maze memcheck-init memcheck-solver memcheck-game clean help
 
-all: test
+all: game test
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
@@ -96,6 +96,7 @@ clean:
 
 help:
 	@echo "Available targets:"
+	@echo "  make all             - Build game binary and run all unit tests (maze + solver)"
 	@echo "  make test            - Build and run all unit tests (maze + solver) with ASan + UBSan"
 	@echo "  make test-maze       - Build and run tests/test_maze.c with ASan + UBSan"
 	@echo "  make test-io         - Build and run maze_save/maze_load I/O tests"
